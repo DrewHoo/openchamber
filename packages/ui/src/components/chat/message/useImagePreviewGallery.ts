@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { toast } from '@/components/ui';
+import { useGalleryImageLoads } from '@/hooks/useGalleryImageLoads';
 import { useI18n } from '@/lib/i18n';
 import { imageLoader, type GalleryItem } from './imagePreviewSource';
 import type { ImageView } from './imageViewerMath';
@@ -28,6 +29,10 @@ export type ImagePreviewGallery = {
     setView: (view: ImageView | null) => void;
     sizeOf: (url: string) => ImageSize | null;
     recordSize: (url: string, size: ImageSize) => void;
+    bytesOf: (index: number) => Blob | undefined;
+    bytesFailed: (index: number) => boolean;
+    requestBytes: (index: number) => void;
+    retryBytes: (index: number) => void;
     download: (() => void) | null;
 };
 
@@ -94,8 +99,12 @@ export function useImagePreviewGallery(image: PopupImage | undefined, open: bool
 
     const sizeOf = React.useCallback((url: string) => sizes.get(url) ?? null, [sizes]);
 
+    const loads = useGalleryImageLoads(session?.items ?? null, session?.index ?? 0, open);
+    const bytesOf = React.useCallback((index: number) => session?.items[index]?.blob ?? loads.blobOf(index), [loads, session?.items]);
+
     const current = session ? session.items[session.index] ?? session.items[0] : undefined;
-    const loadCurrent = imageLoader(current);
+    const currentBytes = session ? bytesOf(session.index) : undefined;
+    const loadCurrent = imageLoader(currentBytes && current ? { ...current, blob: currentBytes } : current?.protected ? undefined : current);
     const currentFilename = current?.filename;
     const download = React.useMemo(() => {
         if (!loadCurrent) return null;
@@ -112,5 +121,8 @@ export function useImagePreviewGallery(image: PopupImage | undefined, open: bool
     }, [currentFilename, loadCurrent, t]);
 
     if (!session || !current) return null;
-    return { items: session.items, index: session.index, current, select, view: session.view, setView, sizeOf, recordSize, download };
+    return {
+        items: session.items, index: session.index, current, select, view: session.view, setView, sizeOf, recordSize,
+        bytesOf, bytesFailed: loads.failed, requestBytes: loads.request, retryBytes: loads.retry, download,
+    };
 }

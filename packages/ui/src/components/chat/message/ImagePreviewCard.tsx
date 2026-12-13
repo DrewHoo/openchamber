@@ -85,7 +85,7 @@ const sideInsets = (area: Size, frame: Size, arrows: boolean): Insets => {
 export const ImagePreviewCard: React.FC<ImagePreviewProps> = ({ popup, onOpenChange, onOpenChangeComplete, returnFocus, gallery }) => {
     const { t, direction } = useI18n();
     const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
-    const { items, index, current, select, view, setView, sizeOf, recordSize, download } = gallery;
+    const { items, index, current, select, view, setView, sizeOf, recordSize, bytesOf, bytesFailed, requestBytes, retryBytes, download } = gallery;
     const natural = sizeOf(current.url);
     const [growing, setGrowing] = React.useState(false);
     const [attempt, setAttempt] = React.useState(0);
@@ -101,11 +101,12 @@ export const ImagePreviewCard: React.FC<ImagePreviewProps> = ({ popup, onOpenCha
     const labelOf = (itemIndex: number) => items[itemIndex]?.filename || t('chat.imageViewer.untitled', { number: itemIndex + 1 });
     const imageTitle = labelOf(index);
     const stripShown = useShownAfterFrame(popup.open && hasMultipleImages);
+    const currentBytes = bytesOf(index);
     const loadKey = `${current.url}:${attempt}`;
     const [titleRowRef, titleRowSize] = useElementSize<HTMLDivElement>();
     const header = titleRowSize?.height ?? DEFAULT_HEADER_HEIGHT;
     const chrome = chromeOf(header);
-    const failed = failedKey === loadKey;
+    const failed = failedKey === loadKey || bytesFailed(index);
 
     const layoutFor = (area: Size, zoomed: boolean) => getCardLayout(natural, area, chrome, zoomed && natural !== null);
 
@@ -401,6 +402,7 @@ export const ImagePreviewCard: React.FC<ImagePreviewProps> = ({ popup, onOpenCha
     const retry = () => {
         setFailedKey(null);
         setAttempt((value) => value + 1);
+        if (current.protected) retryBytes(index);
     };
 
     const columnLeft = area && layout ? Math.round((area.width - layout.columnWidth) / 2) : 0;
@@ -506,6 +508,7 @@ export const ImagePreviewCard: React.FC<ImagePreviewProps> = ({ popup, onOpenCha
                                         >
                                             <ViewerImage
                                                 item={current}
+                                                bytes={currentBytes}
                                                 alt={imageTitle}
                                                 attempt={attempt}
                                                 className={natural ? undefined : 'invisible object-contain'}
@@ -538,6 +541,8 @@ export const ImagePreviewCard: React.FC<ImagePreviewProps> = ({ popup, onOpenCha
                             <ImagePreviewStrip
                                 items={items}
                                 index={index}
+                                bytesOf={bytesOf}
+                                requestBytes={requestBytes}
                                 labelOf={labelOf}
                                 onSelect={(next) => stepTo(next - index)}
                                 variant="card"

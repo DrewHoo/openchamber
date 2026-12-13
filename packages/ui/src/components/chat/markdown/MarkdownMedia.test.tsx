@@ -167,6 +167,7 @@ describe('React-owned Markdown media', () => {
     expect(batches.length).toBeGreaterThan(hiddenBatches);
     expect(popups).toHaveLength(1);
     expect(popups[0]?.image?.gallery).toHaveLength(1);
+    expect(popups[0]?.image?.gallery?.[0]?.protected).toBe(true);
   });
   test('replaces revoked document URLs and rejects a pre-hide body completion after reconnect', async () => {
     const reads: Array<{ signal: AbortSignal | null | undefined; complete: (response: Response) => void }> = [];

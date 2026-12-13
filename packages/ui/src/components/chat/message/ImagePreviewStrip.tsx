@@ -19,6 +19,8 @@ const scrollCurrentIntoView = (node: HTMLElement | null) => {
 
 const Thumbnail: React.FC<{
     item: GalleryItem;
+    bytes: Blob | undefined;
+    requestBytes: () => void;
     label: string;
     current: boolean;
     focusable: boolean;
@@ -28,8 +30,9 @@ const Thumbnail: React.FC<{
     watch: (node: HTMLElement | null) => (() => void) | undefined;
     onPress: () => void;
     onFocus: () => void;
-}> = ({ item, label, current, focusable, active, side, stripKey, watch, onPress, onFocus }) => {
-    const { canvasRef, status } = useThumbnailBitmap(item, active, side);
+}> = ({ item, bytes, requestBytes, label, current, focusable, active, side, stripKey, watch, onPress, onFocus }) => {
+    const source = React.useMemo(() => ({ url: item.url, blob: bytes, waitsForBytes: item.protected === true }), [bytes, item.protected, item.url]);
+    const { canvasRef, status } = useThumbnailBitmap(source, active, side, requestBytes);
     const ref = React.useCallback((node: HTMLButtonElement | null) => {
         const unwatch = watch(node);
         if (current) scrollCurrentIntoView(node);
@@ -64,11 +67,13 @@ const Thumbnail: React.FC<{
 export const ImagePreviewStrip: React.FC<{
     items: readonly GalleryItem[];
     index: number;
+    bytesOf: (index: number) => Blob | undefined;
+    requestBytes: (index: number) => void;
     labelOf: (index: number) => string;
     onSelect: (index: number) => void;
     variant: 'card' | 'phone';
     className?: string;
-}> = ({ items, index, labelOf, onSelect, variant, className }) => {
+}> = ({ items, index, bytesOf, requestBytes, labelOf, onSelect, variant, className }) => {
     const { t, direction } = useI18n();
     const side = thumbnailSide(variant);
     const { rootRef, watch, visible } = useStripVisibility(LOAD_MARGIN);
@@ -121,6 +126,8 @@ export const ImagePreviewStrip: React.FC<{
                         <Thumbnail
                             key={stripKey}
                             item={item}
+                            bytes={bytesOf(itemIndex)}
+                            requestBytes={() => requestBytes(itemIndex)}
                             label={labelOf(itemIndex)}
                             current={itemIndex === index}
                             focusable={itemIndex === focusIndex}

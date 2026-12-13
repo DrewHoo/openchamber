@@ -19,7 +19,7 @@ export type MarkdownDocumentAssets = {
 
 const PROJECT_UPLOAD_ROUTE_RE = /^\/api\/source-control\/[^/?#]+\/uploads\/[A-Za-z0-9_-]{16,}\/[^/?#]+\?/;
 
-type GalleryImage = { source: string; filename: string; element: HTMLElement; resolve: () => Promise<string>; load: () => Promise<Blob> };
+type GalleryImage = { source: string; filename: string; element: HTMLElement; resolve: () => Promise<string>; load: (signal?: AbortSignal) => Promise<Blob> };
 const galleries = new Map<string, Set<GalleryImage>>();
 
 type MediaOwner = {
@@ -142,8 +142,8 @@ export class MarkdownMediaOwner {
     return pending;
   }
 
-  async load(source: string): Promise<Blob> {
-    const signal = this.controller.signal;
+  async load(source: string, abort?: AbortSignal): Promise<Blob> {
+    const signal = abort ? AbortSignal.any([this.controller.signal, abort]) : this.controller.signal;
     const { mode, directory, sessionId, messageId } = this.options;
     if (mode === 'assistant' && !isVSCodeRuntime() && isLocalMarkdownImageSource(source)) {
       if (!sessionId || !messageId) throw new Error('Missing media owner');
@@ -172,12 +172,15 @@ export class MarkdownMediaOwner {
     this.check(signal);
     const gallery = entries.flatMap((entry, index) => {
       const result = results[index];
-      return result?.status === 'fulfilled' ? [{ url: result.value, filename: entry.filename, element: entry.element, load: entry.load }] : [];
+      return result?.status === 'fulfilled'
+        ? [{ url: result.value, filename: entry.filename, element: entry.element, load: entry.load, protected: !/^(?:data|blob):/i.test(result.value) }]
+        : [];
     });
     const index = gallery.findIndex((entry) => entry.element === element);
     const current = gallery[index];
     if (!current) return;
-    show({ open: true, title: current.filename, content: '', metadata: { tool: 'markdown-image-preview', filename: current.filename }, image: { url: current.url, filename: current.filename, load: current.load, gallery: gallery.map(({ url, filename, load }) => ({ url, filename, load })), index } });
+    const sources = gallery.map(({ url, filename, load, protected: guarded }) => ({ url, filename, load, protected: guarded }));
+    show({ open: true, title: current.filename, content: '', metadata: { tool: 'markdown-image-preview', filename: current.filename }, image: { ...sources[index], gallery: sources, index } });
   }
 
   disconnect(): void {

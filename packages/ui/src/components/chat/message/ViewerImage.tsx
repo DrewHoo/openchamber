@@ -6,14 +6,15 @@ import type { GalleryItem } from './imagePreviewSource';
 
 export const ViewerImage: React.FC<{
     item: GalleryItem;
+    bytes: Blob | undefined;
     alt: string;
     attempt: number;
     className?: string;
     onLoad: (image: HTMLImageElement) => void;
     onError: () => void;
-}> = ({ item, alt, attempt, className, onLoad, onError }) => {
-    const blobUrl = useBlobImageUrl(item.blob);
-    const src = item.blob ? blobUrl : item.url;
+}> = ({ item, bytes, alt, attempt, className, onLoad, onError }) => {
+    const blobUrl = useBlobImageUrl(bytes);
+    const src = bytes ? blobUrl : item.protected ? undefined : item.url;
     if (!src) return null;
     return (
         <img

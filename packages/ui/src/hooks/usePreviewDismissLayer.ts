@@ -29,7 +29,7 @@ export const usePreviewDismissLayer = (open: boolean, onOpenChange: (open: boole
         };
 
         window.addEventListener('keydown', onKeyDown, { capture: true });
-        const unregister = registerBackLayer(back);
+        const unregister = registerBackLayer(back, () => handlersRef.current.onOpenChange(false));
         return () => {
             window.removeEventListener('keydown', onKeyDown, { capture: true });
             unregister();

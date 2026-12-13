@@ -109,3 +109,35 @@ test('an image preview open in a session the user leaves is hidden with it and r
     await act(async () => { root.unmount(); });
     host.remove();
 });
+
+test('a picture served with an access key shows only the bytes its opener loaded', async () => {
+    dom.window.happyDOM.setViewport({ width: 1407, height: 900 });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const keyed = 'https://openchamber.test/api/fs/raw?path=%2Fshot.png&outsideFileGrant=GRANT&oc_url_token=SECRET';
+    const bytes = new Blob([Uint8Array.from(atob(badge.split(',')[1] ?? ''), (char) => char.charCodeAt(0))], { type: 'image/png' });
+    const loads: string[] = [];
+    const picture = { url: keyed, filename: 'shot.png', protected: true, load: async () => { loads.push('load'); return bytes; } };
+    const popup = { open: true, title: 'shot.png', content: '', image: { ...picture, gallery: [picture, { ...picture, filename: 'second.png' }], index: 0 } };
+
+    await act(async () => {
+        root.render(
+            <I18nProvider>
+                <ToolOutputDialog popup={popup} onOpenChange={() => {}} isMobile={false} />
+            </I18nProvider>,
+        );
+    });
+    await act(async () => { await Promise.resolve(); });
+
+    expect(loads.length).toBeGreaterThan(0);
+    const sources = [...document.querySelectorAll('img')].map((image) => image.getAttribute('src') ?? '');
+    expect(sources.length).toBeGreaterThan(0);
+    for (const source of sources) {
+        expect(source).not.toContain('SECRET');
+        expect(source).not.toContain('GRANT');
+    }
+
+    await act(async () => { root.unmount(); });
+    host.remove();
+});

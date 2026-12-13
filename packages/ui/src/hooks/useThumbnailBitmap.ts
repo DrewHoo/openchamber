@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type ThumbnailSource = { url: string; blob?: Blob };
+export type ThumbnailSource = { url: string; blob?: Blob; waitsForBytes?: boolean };
 type ThumbnailStatus = 'idle' | 'ready' | 'failed';
 
 const MAX_PARALLEL_DECODES = 3;
@@ -41,13 +41,20 @@ const drawThumbnail = async (source: ThumbnailSource, side: number, signal: Abor
     }
 };
 
-export function useThumbnailBitmap(source: ThumbnailSource, active: boolean, cssSide: number) {
+export function useThumbnailBitmap(source: ThumbnailSource, active: boolean, cssSide: number, needBytes?: () => void) {
     const canvasNodeRef = React.useRef<HTMLCanvasElement | null>(null);
     const [shown, setShown] = React.useState<{ source: ThumbnailSource; status: ThumbnailStatus } | null>(null);
     const status = shown?.source === source ? shown.status : 'idle';
 
+    const needBytesRef = React.useRef(needBytes);
+    needBytesRef.current = needBytes;
+
     React.useEffect(() => {
         if (!active) return undefined;
+        if (source.waitsForBytes && !source.blob) {
+            needBytesRef.current?.();
+            return undefined;
+        }
         const controller = new AbortController();
         const pixelRatio = Math.min(3, window.devicePixelRatio || 1);
         void runLimited(() => (controller.signal.aborted
