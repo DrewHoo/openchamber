@@ -2,6 +2,11 @@ const IMAGE_PREVIEW_HEADER_MIN_WIDTH = 240;
 
 type Size = { width: number; height: number };
 
+export const STRIP_PADDING = 8;
+
+export const thumbnailSide = (variant: 'card' | 'phone'): number => (variant === 'card' ? 56 : 48);
+export const stripHeight = (variant: 'card' | 'phone'): number => thumbnailSide(variant) + STRIP_PADDING * 2;
+
 const CARD_SHARE = 0.75;
 const CARD_MIN_SIDE = 160;
 const CARD_PADDING = 16;

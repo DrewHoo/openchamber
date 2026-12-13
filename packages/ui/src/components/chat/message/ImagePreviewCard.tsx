@@ -12,6 +12,7 @@ import { useElementSize } from '@/hooks/useElementSize';
 import { useImageViewerInput, type ImageViewerInput } from '@/hooks/useImageViewerInput';
 import { useImageViewerZoomCommands } from '@/hooks/useImageViewerZoomCommands';
 import { useMeasuredArea, type AreaChange } from '@/hooks/useMeasuredArea';
+import { useShownAfterFrame } from '@/hooks/useShownAfterFrame';
 import { usePreviewDismissLayer } from '@/hooks/usePreviewDismissLayer';
 import type { ToolPreviewLifecycle } from '@/hooks/useToolPreviewOverlayState';
 import { registerCloseTabTarget } from '@/lib/closeTabTarget';
@@ -22,7 +23,8 @@ import { eventMatchesShortcut, formatShortcutForDisplay } from '@/lib/shortcuts/
 import { getEffectiveShortcutCombo } from '@/lib/shortcuts/schema';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/stores/useUIStore';
-import { getCardLayout, titleRowFitsScaleControls } from './imagePreviewLayout';
+import { getCardLayout, stripHeight, titleRowFitsScaleControls } from './imagePreviewLayout';
+import { ImagePreviewStrip } from './ImagePreviewStrip';
 import {
     clampOffset,
     clampScale,
@@ -57,6 +59,7 @@ type ImagePreviewProps = ToolPreviewLifecycle & {
 };
 
 const DEFAULT_HEADER_HEIGHT = 32;
+const STRIP_SPACE = stripHeight('card') + 16;
 const ARROW_REACH = 60;
 const KEY_PAN_SHARE = 0.15;
 const PAN_KEYS = new Map<string, Point>([['ArrowLeft', { x: 1, y: 0 }], ['ArrowRight', { x: -1, y: 0 }], ['ArrowUp', { x: 0, y: 1 }], ['ArrowDown', { x: 0, y: -1 }]]);
@@ -95,7 +98,9 @@ export const ImagePreviewCard: React.FC<ImagePreviewProps> = ({ popup, onOpenCha
     const gestureRef = React.useRef<{ active: boolean; pinch: { base: ImageView; focal: Point } | null; drag: DragMode }>({ active: false, pinch: null, drag: { kind: 'idle' } });
 
     const hasMultipleImages = items.length > 1;
-    const imageTitle = current.filename || popup.title || t('chat.toolOutputDialog.image.closeAria');
+    const labelOf = (itemIndex: number) => items[itemIndex]?.filename || t('chat.imageViewer.untitled', { number: itemIndex + 1 });
+    const imageTitle = labelOf(index);
+    const stripShown = useShownAfterFrame(popup.open && hasMultipleImages);
     const loadKey = `${current.url}:${attempt}`;
     const [titleRowRef, titleRowSize] = useElementSize<HTMLDivElement>();
     const header = titleRowSize?.height ?? DEFAULT_HEADER_HEIGHT;
@@ -416,7 +421,8 @@ export const ImagePreviewCard: React.FC<ImagePreviewProps> = ({ popup, onOpenCha
                     <div
                         ref={areaRef}
                         data-image-area=""
-                        className="absolute inset-x-0 top-[var(--oc-safe-area-top)] bottom-[var(--oc-safe-area-bottom)]"
+                        className="absolute inset-x-0 top-[var(--oc-safe-area-top)]"
+                        style={{ bottom: `calc(var(--oc-safe-area-bottom) + ${hasMultipleImages ? STRIP_SPACE : 0}px)` }}
                     >
                         {hasMultipleImages ? (
                             <>
@@ -527,6 +533,18 @@ export const ImagePreviewCard: React.FC<ImagePreviewProps> = ({ popup, onOpenCha
                             </div>
                         ) : null}
                     </div>
+                    {stripShown ? (
+                        <div className="absolute inset-x-0 bottom-[var(--oc-safe-area-bottom)] flex justify-center px-3 pb-2">
+                            <ImagePreviewStrip
+                                items={items}
+                                index={index}
+                                labelOf={labelOf}
+                                onSelect={(next) => stepTo(next - index)}
+                                variant="card"
+                                className="oc-surface-floating oc-glass-floating rounded-xl"
+                            />
+                        </div>
+                    ) : null}
                 </div>
             </DialogContent>
         </Dialog>
