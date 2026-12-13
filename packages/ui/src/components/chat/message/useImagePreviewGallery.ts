@@ -3,6 +3,7 @@ import React from 'react';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { imageLoader, type GalleryItem } from './imagePreviewSource';
+import type { ImageView } from './imageViewerMath';
 import { saveFile } from './parts/saveFile';
 import type { ToolPopupContent } from './types';
 
@@ -14,6 +15,7 @@ type GallerySession = {
     source: PopupImage;
     items: readonly GalleryItem[];
     index: number;
+    view: ImageView | null;
     closed: boolean;
 };
 
@@ -22,6 +24,8 @@ export type ImagePreviewGallery = {
     index: number;
     current: GalleryItem;
     select: (index: number) => void;
+    view: ImageView | null;
+    setView: (view: ImageView | null) => void;
     sizeOf: (url: string) => ImageSize | null;
     recordSize: (url: string, size: ImageSize) => void;
     download: (() => void) | null;
@@ -51,7 +55,7 @@ const openedIndexOf = (image: PopupImage, items: readonly GalleryItem[]): number
 
 const openSession = (image: PopupImage): GallerySession => {
     const items = galleryItemsOf(image);
-    return { source: image, items, index: openedIndexOf(image, items), closed: false };
+    return { source: image, items, index: openedIndexOf(image, items), view: null, closed: false };
 };
 
 export function useImagePreviewGallery(image: PopupImage | undefined, open: boolean): ImagePreviewGallery | null {
@@ -70,8 +74,12 @@ export function useImagePreviewGallery(image: PopupImage | undefined, open: bool
 
     const select = React.useCallback((index: number) => {
         setStored((previous) => (previous && index >= 0 && index < previous.items.length && index !== previous.index
-            ? { ...previous, index }
+            ? { ...previous, index, view: null }
             : previous));
+    }, []);
+
+    const setView = React.useCallback((view: ImageView | null) => {
+        setStored((previous) => (previous && previous.view !== view ? { ...previous, view } : previous));
     }, []);
 
     const recordSize = React.useCallback((url: string, size: ImageSize) => {
@@ -104,5 +112,5 @@ export function useImagePreviewGallery(image: PopupImage | undefined, open: bool
     }, [currentFilename, loadCurrent, t]);
 
     if (!session || !current) return null;
-    return { items: session.items, index: session.index, current, select, sizeOf, recordSize, download };
+    return { items: session.items, index: session.index, current, select, view: session.view, setView, sizeOf, recordSize, download };
 }

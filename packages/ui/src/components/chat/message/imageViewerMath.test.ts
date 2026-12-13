@@ -76,8 +76,9 @@ describe('keeping the picture in the frame', () => {
         expect(clamped.y).toBe(-(1800 - 675) / 2);
     });
 
-    test('a picture smaller than the frame stays centred', () => {
-        expect(clampOffset({ scale: 1, x: 40, y: -40 }, icon, card)).toEqual({ scale: 1, x: 0, y: 0 });
+    test('a picture smaller than the frame stays where it was zoomed, inside the frame', () => {
+        expect(clampOffset({ scale: 1, x: 40, y: -40 }, icon, card)).toEqual({ scale: 1, x: 40, y: -40 });
+        expect(clampOffset({ scale: 1, x: 5000, y: -5000 }, icon, card)).toEqual({ scale: 1, x: (1055 - 64) / 2, y: -(675 - 64) / 2 });
     });
 
     test('a picture under the phone bar and strip pans far enough to clear both', () => {
@@ -96,7 +97,8 @@ describe('keeping the picture in the frame', () => {
         const range = [clampOffset({ scale: 1, x: 0, y: -1e6 }, tall, phone, insets).y, clampOffset({ scale: 1, x: 0, y: 1e6 }, tall, phone, insets).y];
         expect(range[0]).toBeLessThanOrEqual(0);
         expect(range[1]).toBeGreaterThanOrEqual(0);
-        expect(clampOffset({ scale: 1, x: 0, y: 1e6 }, { width: 300, height: 200 }, phone, insets).y).toBe(0);
+        const small = clampOffset({ scale: 1, x: 0, y: 1e6 }, { width: 300, height: 200 }, phone, insets);
+        expect(phone.height / 2 + small.y + 100).toBe(phone.height - 72);
     });
 
     test('a zoomed picture in the card pans its side edges clear of the round arrows', () => {

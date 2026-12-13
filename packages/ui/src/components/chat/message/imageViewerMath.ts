@@ -1,7 +1,7 @@
-type Size = { width: number; height: number };
+export type Size = { width: number; height: number };
 export type Point = { x: number; y: number };
-type Rect = { left: number; top: number; width: number; height: number };
-type Insets = { top: number; right: number; bottom: number; left: number };
+export type Rect = { left: number; top: number; width: number; height: number };
+export type Insets = { top: number; right: number; bottom: number; left: number };
 type ZoomRange = { min: number; max: number };
 
 export type ImageView = { scale: number; x: number; y: number };
@@ -41,9 +41,9 @@ export const isAtFit = (scale: number, fit: number): boolean => scale <= fit * A
 export const fitView = (natural: Size, frame: Size): ImageView => ({ scale: fitScale(natural, frame), x: 0, y: 0 });
 
 const axisRange = (frame: number, content: number, start: number, end: number): [number, number] => {
-    const towardEnd = frame / 2 - end - content / 2;
-    const towardStart = content / 2 - frame / 2 + start;
-    return [Math.min(0, towardEnd), Math.max(0, towardStart)];
+    const endEdgeAtEnd = frame / 2 - end - content / 2;
+    const startEdgeAtStart = content / 2 - frame / 2 + start;
+    return [Math.min(0, endEdgeAtEnd, startEdgeAtStart), Math.max(0, endEdgeAtEnd, startEdgeAtStart)];
 };
 
 export const clampOffset = (view: ImageView, natural: Size, frame: Size, insets: Insets = NO_INSETS): ImageView => {
@@ -83,10 +83,14 @@ export const doubleTapView = (view: ImageView, natural: Size, frame: Size, focal
     return clampOffset(zoomAround(view, target, focal), natural, frame, insets);
 };
 
+const startAligned = (frame: number, content: number, start: number, end: number): number => (
+    content > frame - start - end ? content / 2 - frame / 2 + start : 0
+);
+
 export const actualSizeView = (natural: Size, frame: Size, insets: Insets = NO_INSETS): ImageView => clampOffset({
     scale: 1,
-    x: natural.width / 2 - frame.width / 2 + insets.left,
-    y: natural.height / 2 - frame.height / 2 + insets.top,
+    x: startAligned(frame.width, natural.width, insets.left, insets.right),
+    y: startAligned(frame.height, natural.height, insets.top, insets.bottom),
 }, natural, frame, insets);
 
 export const stepScale = (scale: number, direction: 1 | -1, range: ZoomRange): number => {
